@@ -1,0 +1,55 @@
+name: pages
+
+# Validate every change, and deploy the repo to GitHub Pages on push to main.
+# Pages is served from the repo root, so the feed is browsable at
+#   https://echeckin.github.io/announcements/years/{env}/{year}.json
+#
+# Requirements:
+#   - Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
+#   - Private repos need GitHub Pro / Team / Enterprise for Pages to publish.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Install jsonschema (full schema validation)
+        run: pip install jsonschema
+      - name: Validate all feed files
+        run: python3 validate_announcements.py .
+
+  deploy:
+    needs: validate
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Upload repo as Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
